@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import api, { scraperApi } from '@/lib/api'
 
@@ -49,29 +49,32 @@ export default function ScholarshipsPage() {
   const [countryFilter, setCountryFilter] = useState('all')
   const [selected, setSelected] = useState<string[]>([])
   const [pendingCount, setPendingCount] = useState(0)
+  const [pendingPage, setPendingPage] = useState(1)
+  const [pendingPages, setPendingPages] = useState(1)
 
   const openCount = scholarships.filter(isScholarshipOpen).length
   const expiredCount = scholarships.filter(s => getScholarshipStatus(s) === 'expired').length
   const undatedCount = scholarships.filter(s => getScholarshipStatus(s) === 'undated').length
   const inactiveCount = scholarships.filter(s => getScholarshipStatus(s) === 'inactive').length
 
-  useEffect(() => { loadAll() }, [])
+  const loadAll = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [allRes, pendingRes, statsRes] = await Promise.all([
+        api.get('/admin/scholarships', { params: { limit: 100 } }),
+        scraperApi.getPending({ page: pendingPage, limit: 50 }),
+        scraperApi.getStats(),
+      ])
+      setScholarships(allRes.data.scholarships || [])
+      setPending(pendingRes.data.scholarships || [])
+      setPendingPages(Math.max(1, pendingRes.data.pagination?.pages || 1))
+      setPendingCount(pendingRes.data.pagination?.total ?? statsRes.data.stats?.pending ?? 0)
+    } finally {
+      setLoading(false)
+    }
+  }, [pendingPage])
 
-const loadAll = async () => {
-  setLoading(true)
-  try {
-    const [allRes, pendingRes, statsRes] = await Promise.all([
-      api.get('/admin/scholarships', { params: { limit: 100 } }),
-      scraperApi.getPending(),
-      scraperApi.getStats(),
-    ])
-    setScholarships(allRes.data.scholarships || [])
-    setPending(pendingRes.data.scholarships || [])
-    setPendingCount(statsRes.data.stats?.pending || 0)
-  } finally {
-    setLoading(false)
-  }
-}
+  useEffect(() => { loadAll() }, [loadAll])
 
   const handleDelete = async (id: string) => {
     if (!confirm('Supprimer cette bourse ?')) return
@@ -459,6 +462,27 @@ const handleRunScraping = async () => {
               </div>
             </div>
           ))}
+          {pendingPages > 1 && (
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+              <button
+                type="button"
+                onClick={() => { setSelected([]); setPendingPage(page => Math.max(1, page - 1)) }}
+                disabled={pendingPage <= 1 || loading}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Précédent
+              </button>
+              <p className="text-sm text-slate-600">Page {pendingPage} sur {pendingPages} · {pendingCount} annonce(s) en attente</p>
+              <button
+                type="button"
+                onClick={() => { setSelected([]); setPendingPage(page => Math.min(pendingPages, page + 1)) }}
+                disabled={pendingPage >= pendingPages || loading}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Suivant
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

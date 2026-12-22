@@ -22,6 +22,7 @@ type ScraperStats = {
         candidatesFound?: number
         processed?: number
         autoPublished?: number
+        queuedForReview?: number
         ignoredUnreliable?: number
         errors?: number
       } | null
@@ -138,6 +139,7 @@ export default function ScraperPage() {
               ['Liens trouvés', automation.run.lastResult.candidatesFound ?? 0],
               ['Pages analysées', automation.run.lastResult.processed ?? 0],
               ['Publiées', automation.run.lastResult.autoPublished ?? 0],
+              ['À vérifier', automation.run.lastResult.queuedForReview ?? 0],
               ['Ignorées', automation.run.lastResult.ignoredUnreliable ?? 0],
               ['Erreurs', automation.run.lastResult.errors ?? 0],
             ].map(([label, value]) => (
@@ -191,9 +193,9 @@ export default function ScraperPage() {
       </section>
 
       <section className="rounded-2xl border border-emerald-100 bg-emerald-50 p-5 md:p-6">
-        <h2 className="font-semibold text-emerald-900">Publication sans validation manuelle</h2>
+        <h2 className="font-semibold text-emerald-900">Publication automatique et revue humaine</h2>
         <p className="mt-1 text-sm text-emerald-800">
-          Les bourses atteignant au moins 85 % de confiance sont publiées automatiquement si leur source est reconnue et si les informations essentielles sont cohérentes. Les annonces qui échouent à ces contrôles sont ignorées et ne sont plus placées dans une file d’approbation.
+          Les annonces issues de domaines officiels déjà vérifiés peuvent être publiées automatiquement si leur confiance atteint 85 % et si les informations essentielles sont complètes. Les nouvelles sources institutionnelles et les fiches crédibles mais incomplètes sont conservées dans « À vérifier » : elles ne sont jamais visibles par les étudiants avant validation par un administrateur.
         </p>
       </section>
     </div>

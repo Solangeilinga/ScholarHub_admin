@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import api, { scraperApi } from '@/lib/api'
 
@@ -49,29 +49,32 @@ export default function ScholarshipsPage() {
   const [countryFilter, setCountryFilter] = useState('all')
   const [selected, setSelected] = useState<string[]>([])
   const [pendingCount, setPendingCount] = useState(0)
+  const [pendingPage, setPendingPage] = useState(1)
+  const [pendingPages, setPendingPages] = useState(1)
 
   const openCount = scholarships.filter(isScholarshipOpen).length
   const expiredCount = scholarships.filter(s => getScholarshipStatus(s) === 'expired').length
   const undatedCount = scholarships.filter(s => getScholarshipStatus(s) === 'undated').length
   const inactiveCount = scholarships.filter(s => getScholarshipStatus(s) === 'inactive').length
 
-  useEffect(() => { loadAll() }, [])
+  const loadAll = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [allRes, pendingRes, statsRes] = await Promise.all([
+        api.get('/admin/scholarships', { params: { limit: 100 } }),
+        scraperApi.getPending({ page: pendingPage, limit: 50 }),
+        scraperApi.getStats(),
+      ])
+      setScholarships(allRes.data.scholarships || [])
+      setPending(pendingRes.data.scholarships || [])
+      setPendingPages(Math.max(1, pendingRes.data.pagination?.pages || 1))
+      setPendingCount(pendingRes.data.pagination?.total ?? statsRes.data.stats?.pending ?? 0)
+    } finally {
+      setLoading(false)
+    }
+  }, [pendingPage])
 
-const loadAll = async () => {
-  setLoading(true)
-  try {
-    const [allRes, pendingRes, statsRes] = await Promise.all([
-      api.get('/admin/scholarships', { params: { limit: 100 } }),
-      scraperApi.getPending(),
-      scraperApi.getStats(),
-    ])
-    setScholarships(allRes.data.scholarships || [])
-    setPending(pendingRes.data.scholarships || [])
-    setPendingCount(statsRes.data.stats?.pending || 0)
-  } finally {
-    setLoading(false)
-  }
-}
+  useEffect(() => { loadAll() }, [loadAll])
 
   const handleDelete = async (id: string) => {
     if (!confirm('Supprimer cette bourse ?')) return
@@ -408,6 +411,43 @@ const handleRunScraping = async () => {
                     </div>
                   )}
 
+                  {s.source && (!s.extractionEvidence || !Object.values(s.extractionEvidence).some((item: any) => item?.verified && item?.quote)) && (
+                    <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                      Aucune citation textuelle vérifiée n’est disponible pour cette annonce. Contrôle la page officielle et les informations essentielles avant toute approbation.
+                    </div>
+                  )}
+                  {s.extractionEvidence && Object.values(s.extractionEvidence).some((item: any) => item?.verified && item?.quote) && (
+                    <details className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
+                      <summary className="cursor-pointer text-sm font-semibold text-blue-900">
+                        Voir les preuves textuelles des informations extraites
+                      </summary>
+                      <div className="mt-3 grid gap-3 md:grid-cols-2">
+                        {Object.entries(s.extractionEvidence)
+                          .filter(([, item]: [string, any]) => item?.verified && item?.quote)
+                          .map(([field, item]: [string, any]) => (
+                            <div key={field} className="rounded-lg border border-blue-100 bg-white p-3">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{({
+                                title: 'Titre', provider: 'Organisme', description: 'Description',
+                                countries: 'Éligibilité géographique', level: 'Niveau d’études',
+                                type: 'Type de financement', amount: 'Montant', currency: 'Devise',
+                                deadline: 'Date limite', benefits: 'Avantages', requirements: 'Conditions',
+                              } as Record<string, string>)[field] || field}</p>
+                              <blockquote className="mt-1 border-l-2 border-blue-300 pl-3 text-sm text-slate-800">
+                                {item.quote}
+                              </blockquote>
+                              {safeExternalUrl(item.sourceUrl) && (
+                                <a href={safeExternalUrl(item.sourceUrl) || undefined} target="_blank" rel="noopener noreferrer"
+                                  className="mt-2 inline-block text-xs text-indigo-600 hover:underline">
+                                  Source officielle : {item.sourceTitle || 'ouvrir la page'}
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                      <p className="mt-2 text-xs text-blue-800">Les citations sont vérifiées automatiquement par correspondance avec le texte récupéré sur la page officielle. Elles restent à contrôler humainement avant approbation.</p>
+                    </details>
+                  )}
+
                   {/* Tags */}
                   <div className="flex flex-wrap gap-1.5 mt-3">
                     <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-xs">{s.type}</span>
@@ -422,6 +462,27 @@ const handleRunScraping = async () => {
               </div>
             </div>
           ))}
+          {pendingPages > 1 && (
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+              <button
+                type="button"
+                onClick={() => { setSelected([]); setPendingPage(page => Math.max(1, page - 1)) }}
+                disabled={pendingPage <= 1 || loading}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Précédent
+              </button>
+              <p className="text-sm text-slate-600">Page {pendingPage} sur {pendingPages} · {pendingCount} annonce(s) en attente</p>
+              <button
+                type="button"
+                onClick={() => { setSelected([]); setPendingPage(page => Math.min(pendingPages, page + 1)) }}
+                disabled={pendingPage >= pendingPages || loading}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Suivant
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

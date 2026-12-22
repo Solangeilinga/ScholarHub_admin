@@ -35,6 +35,9 @@ type ScraperStats = {
     sourcePolicy?: string
     maxCandidatesPerRun: number
     schedule: string
+    candidates?: { total: number; pending: number; errors: number; unverified: number }
+    failedDeliveries?: number
+    recentRuns?: Array<{ id: string; status: string; startedAt: string; finishedAt?: string | null; durationMs?: number | null; error?: string | null }>
   }
 }
 
@@ -114,6 +117,20 @@ export default function ScraperPage() {
         ))}
       </section>
 
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { label: 'Candidats mémorisés', value: automation?.candidates?.total ?? 0 },
+          { label: 'Sources à vérifier', value: automation?.candidates?.unverified ?? 0 },
+          { label: 'Candidats en erreur', value: automation?.candidates?.errors ?? 0 },
+          { label: 'Livraisons à relancer', value: automation?.failedDeliveries ?? 0 },
+        ].map((item) => (
+          <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-5">
+            <p className="text-2xl font-bold text-slate-900">{item.value}</p>
+            <p className="mt-1 text-sm text-slate-500">{item.label}</p>
+          </div>
+        ))}
+      </section>
+
       <section className="rounded-2xl border border-slate-200 bg-white p-5 md:p-6">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
@@ -151,6 +168,34 @@ export default function ScraperPage() {
           </div>
         )}
         {automation?.run?.lastError && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{automation.run.lastError}</p>}
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 md:p-6">
+        <h2 className="font-semibold text-slate-900">Historique des exécutions</h2>
+        <p className="mt-1 text-sm text-slate-500">Les dix derniers traitements enregistrés dans PostgreSQL.</p>
+        {automation?.recentRuns?.length ? (
+          <div className="mt-4 overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead className="text-xs uppercase text-slate-500">
+                <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">État</th><th className="px-3 py-2">Durée</th><th className="px-3 py-2">Erreur</th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {automation.recentRuns.map((item) => (
+                  <tr key={item.id}>
+                    <td className="whitespace-nowrap px-3 py-3">{new Date(item.startedAt).toLocaleString('fr-FR')}</td>
+                    <td className="px-3 py-3">
+                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${item.status === 'SUCCEEDED' ? 'bg-green-100 text-green-700' : item.status === 'FAILED' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`}>
+                        {item.status === 'SUCCEEDED' ? 'Terminée' : item.status === 'FAILED' ? 'Échec' : 'En cours'}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3">{item.durationMs == null ? '—' : `${Math.round(item.durationMs / 1000)} s`}</td>
+                    <td className="max-w-xs px-3 py-3 text-red-700">{item.error || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="mt-4 text-sm text-slate-500">Aucun historique disponible pour le moment.</p>}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 md:p-6">

@@ -7,6 +7,10 @@ type ScraperStats = {
   approved: number
   rejected: number
   total: number
+  scrapedApproved?: number
+  scrapedRejected?: number
+  scrapedPending?: number
+  approvedManual?: number
   avgConfidence: number | null
   automation?: {
     run?: {
@@ -27,6 +31,7 @@ type ScraperStats = {
     webDiscoveryReady: boolean
     discoveryProvider: string
     activeSources: string[]
+    sourcePolicy?: string
     maxCandidatesPerRun: number
     schedule: string
   }
@@ -96,10 +101,10 @@ export default function ScraperPage() {
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
-          { label: 'Offres collectées', value: stats?.total ?? 0 },
-          { label: 'Publiées', value: stats?.approved ?? 0 },
-          { label: 'Confiance moyenne', value: stats?.avgConfidence == null ? '—' : `${Math.round(stats.avgConfidence * 100)} %` },
-          { label: 'Rejetées', value: stats?.rejected ?? 0 },
+          { label: 'Collectées par le scraper', value: stats?.total ?? 0 },
+          { label: 'Publiées par le scraper', value: stats?.scrapedApproved ?? 0 },
+          { label: 'À vérifier', value: stats?.scrapedPending ?? 0 },
+          { label: 'Écartées par le scraper', value: stats?.scrapedRejected ?? 0 },
         ].map((item) => (
           <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-5">
             <p className="text-3xl font-bold text-slate-900">{item.value}</p>
@@ -172,6 +177,12 @@ export default function ScraperPage() {
             {automation.activeSources.map((source) => <span key={source} className="rounded-lg bg-slate-100 px-3 py-1 text-xs text-slate-600">{source}</span>)}
           </div>
         ) : null}
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-semibold">Politique de fiabilité des sources</p>
+          <p className="mt-1">{automation?.sourcePolicy || 'Les portails spécialisés servent à découvrir les annonces. Une publication automatique doit être confirmée par une page hébergée sur le site officiel de l’organisme financeur.'}</p>
+          <p className="mt-2">Les compteurs ci-dessus concernent uniquement les fiches créées par le scraper. Les bourses ajoutées manuellement et approuvées sont comptabilisées séparément dans le reste de l’administration.</p>
+          {typeof stats?.approvedManual === 'number' && <p className="mt-1 font-medium">Bourses approuvées hors automatisation : {stats.approvedManual}</p>}
+        </div>
         {(!automation?.aiExtractionReady || !automation?.webDiscoveryReady) && (
           <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
             Certaines étapes sont désactivées. L’extraction IA nécessite GROQ_API_KEY ou GEMINI_API_KEY. La découverte Web nécessite BRAVE_SEARCH_API_KEY (ou les identifiants Google CSE temporaires).

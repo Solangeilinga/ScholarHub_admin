@@ -408,6 +408,38 @@ const handleRunScraping = async () => {
                     </div>
                   )}
 
+                  {s.extractionEvidence && Object.values(s.extractionEvidence).some((item: any) => item?.verified && item?.quote) && (
+                    <details className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
+                      <summary className="cursor-pointer text-sm font-semibold text-blue-900">
+                        Voir les preuves textuelles des informations extraites
+                      </summary>
+                      <div className="mt-3 grid gap-3 md:grid-cols-2">
+                        {Object.entries(s.extractionEvidence)
+                          .filter(([, item]: [string, any]) => item?.verified && item?.quote)
+                          .map(([field, item]: [string, any]) => (
+                            <div key={field} className="rounded-lg border border-blue-100 bg-white p-3">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{({
+                                title: 'Titre', provider: 'Organisme', description: 'Description',
+                                countries: 'Éligibilité géographique', level: 'Niveau d’études',
+                                type: 'Type de financement', amount: 'Montant', currency: 'Devise',
+                                deadline: 'Date limite', benefits: 'Avantages', requirements: 'Conditions',
+                              } as Record<string, string>)[field] || field}</p>
+                              <blockquote className="mt-1 border-l-2 border-blue-300 pl-3 text-sm text-slate-800">
+                                {item.quote}
+                              </blockquote>
+                              {safeExternalUrl(item.sourceUrl) && (
+                                <a href={safeExternalUrl(item.sourceUrl) || undefined} target="_blank" rel="noopener noreferrer"
+                                  className="mt-2 inline-block text-xs text-indigo-600 hover:underline">
+                                  Source officielle : {item.sourceTitle || 'ouvrir la page'}
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                      <p className="mt-2 text-xs text-blue-800">Les citations sont vérifiées automatiquement par correspondance avec le texte récupéré sur la page officielle. Elles restent à contrôler humainement avant approbation.</p>
+                    </details>
+                  )}
+
                   {/* Tags */}
                   <div className="flex flex-wrap gap-1.5 mt-3">
                     <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-xs">{s.type}</span>

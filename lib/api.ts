@@ -203,7 +203,7 @@ export const supportApi = {
 
 // ← API scraper
 export const scraperApi = {
-  getPending: () => api.get('/admin/scraper/pending'),
+  getPending: (params?: { page?: number; limit?: number }) => api.get('/admin/scraper/pending', { params }),
   getStats: () => api.get('/admin/scraper/stats'),
   run: () => api.post('/admin/scraper/run'),
   approve: (id: string) => api.patch(`/admin/scraper/${id}/approve`),

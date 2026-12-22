@@ -408,6 +408,11 @@ const handleRunScraping = async () => {
                     </div>
                   )}
 
+                  {s.source && (!s.extractionEvidence || !Object.values(s.extractionEvidence).some((item: any) => item?.verified && item?.quote)) && (
+                    <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                      Aucune citation textuelle vérifiée n’est disponible pour cette annonce. Contrôle la page officielle et les informations essentielles avant toute approbation.
+                    </div>
+                  )}
                   {s.extractionEvidence && Object.values(s.extractionEvidence).some((item: any) => item?.verified && item?.quote) && (
                     <details className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
                       <summary className="cursor-pointer text-sm font-semibold text-blue-900">

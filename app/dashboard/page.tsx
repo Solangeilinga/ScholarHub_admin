@@ -22,7 +22,8 @@ export default function DashboardPage() {
           users: s?.totalUsers ?? 0,
           applications: s?.totalApplications ?? 0,
         })
-        setRecentScholarships(scholarshipsRes.data?.scholarships || [])
+        const scholarshipData = scholarshipsRes as { data?: { scholarships?: any[] } }
+        setRecentScholarships(scholarshipData.data?.scholarships || [])
       } catch (e) {
         console.error(e)
       } finally {

@@ -35,6 +35,9 @@ type ScraperStats = {
     sourcePolicy?: string
     maxCandidatesPerRun: number
     schedule: string
+    candidates?: { total: number; pending: number; errors: number; unverified: number }
+    failedDeliveries?: number
+    recentRuns?: Array<{ id: string; status: string; startedAt: string; finishedAt?: string | null; durationMs?: number | null; error?: string | null }>
   }
 }
 

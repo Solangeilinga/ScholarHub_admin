@@ -5,12 +5,17 @@ import api, { scraperApi } from '@/lib/api'
 
 type Tab = 'all' | 'pending'
 
-function isScholarshipOpen(s: any): boolean {
-  if (!s.isActive || !s.deadline) return false
+function getScholarshipStatus(s: any): 'open' | 'expired' | 'undated' | 'inactive' {
+  if (!s.isActive) return 'inactive'
+  if (!s.deadline) return 'undated'
   const deadline = new Date(s.deadline)
-  if (Number.isNaN(deadline.getTime())) return false
+  if (Number.isNaN(deadline.getTime())) return 'undated'
   deadline.setHours(23, 59, 59, 999)
-  return deadline.getTime() >= Date.now()
+  return deadline.getTime() >= Date.now() ? 'open' : 'expired'
+}
+
+function isScholarshipOpen(s: any): boolean {
+  return getScholarshipStatus(s) === 'open'
 }
 
 function safeExternalUrl(value: unknown): string | null {
@@ -38,7 +43,7 @@ export default function ScholarshipsPage() {
   const [pending, setPending] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'expired' | 'inactive'>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'expired' | 'undated' | 'inactive'>('all')
   const [typeFilter, setTypeFilter] = useState('all')
   const [levelFilter, setLevelFilter] = useState('all')
   const [countryFilter, setCountryFilter] = useState('all')
@@ -46,8 +51,9 @@ export default function ScholarshipsPage() {
   const [pendingCount, setPendingCount] = useState(0)
 
   const openCount = scholarships.filter(isScholarshipOpen).length
-  const expiredCount = scholarships.filter(s => s.isActive && !isScholarshipOpen(s)).length
-  const inactiveCount = scholarships.filter(s => !s.isActive).length
+  const expiredCount = scholarships.filter(s => getScholarshipStatus(s) === 'expired').length
+  const undatedCount = scholarships.filter(s => getScholarshipStatus(s) === 'undated').length
+  const inactiveCount = scholarships.filter(s => getScholarshipStatus(s) === 'inactive').length
 
   useEffect(() => { loadAll() }, [])
 
@@ -108,8 +114,9 @@ const handleRunScraping = async () => {
     const open = isScholarshipOpen(s)
     const matchesStatus = statusFilter === 'all' ||
       (statusFilter === 'open' && open) ||
-      (statusFilter === 'expired' && s.isActive && !open) ||
-      (statusFilter === 'inactive' && !s.isActive)
+      (statusFilter === 'expired' && getScholarshipStatus(s) === 'expired') ||
+      (statusFilter === 'undated' && getScholarshipStatus(s) === 'undated') ||
+      (statusFilter === 'inactive' && getScholarshipStatus(s) === 'inactive')
     const levels = Array.isArray(s.level) ? s.level : s.level ? [s.level] : []
     const countries = Array.isArray(s.countries) ? s.countries : s.countries ? [s.countries] : []
     return matchesSearch && matchesStatus &&
@@ -144,7 +151,7 @@ const handleRunScraping = async () => {
       </div>
 
       {/* Résumé des bourses : distinguer les bourses réellement accessibles */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <div className="bg-green-50 border border-green-100 rounded-2xl p-4">
           <p className="text-2xl font-bold text-green-700">{openCount}</p>
           <p className="text-sm font-medium text-green-800 mt-1">Bourses ouvertes</p>
@@ -153,7 +160,12 @@ const handleRunScraping = async () => {
         <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4">
           <p className="text-2xl font-bold text-amber-700">{expiredCount}</p>
           <p className="text-sm font-medium text-amber-800 mt-1">Bourses expirées</p>
-          <p className="text-xs text-amber-700 mt-1">Actives, mais date limite dépassée ou absente</p>
+          <p className="text-xs text-amber-700 mt-1">Date limite renseignée et dépassée</p>
+        </div>
+        <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4">
+          <p className="text-2xl font-bold text-blue-700">{undatedCount}</p>
+          <p className="text-sm font-medium text-blue-800 mt-1">Date non renseignée</p>
+          <p className="text-xs text-blue-700 mt-1">Bourses actives, date limite à vérifier</p>
         </div>
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
           <p className="text-2xl font-bold text-slate-700">{inactiveCount}</p>
@@ -206,6 +218,7 @@ const handleRunScraping = async () => {
                 <option value="all">Tous les statuts</option>
                 <option value="open">Ouvertes</option>
                 <option value="expired">Expirées</option>
+                <option value="undated">Date non renseignée</option>
                 <option value="inactive">Désactivées</option>
               </select>
               <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm bg-white">
@@ -252,8 +265,8 @@ const handleRunScraping = async () => {
                       {s.deadline ? new Date(s.deadline).toLocaleDateString('fr-FR') : '-'}
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`px-3 py-1.5 rounded-lg text-sm font-medium ${isScholarshipOpen(s) ? 'bg-green-100 text-green-700' : s.isActive ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
-                        {isScholarshipOpen(s) ? 'Ouverte' : s.isActive ? 'Expirée' : 'Désactivée'}
+                      <span className={`px-3 py-1.5 rounded-lg text-sm font-medium ${getScholarshipStatus(s) === 'open' ? 'bg-green-100 text-green-700' : getScholarshipStatus(s) === 'expired' ? 'bg-amber-100 text-amber-800' : getScholarshipStatus(s) === 'undated' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
+                        {getScholarshipStatus(s) === 'open' ? 'Ouverte' : getScholarshipStatus(s) === 'expired' ? 'Expirée' : getScholarshipStatus(s) === 'undated' ? 'Date non renseignée' : 'Désactivée'}
                       </span>
                     </td>
                     <td className="px-6 py-4">
@@ -281,8 +294,8 @@ const handleRunScraping = async () => {
                     <p className="text-base font-semibold text-slate-900 leading-snug">{s.title}</p>
                     <p className="text-sm text-slate-500 mt-1">{s.provider}</p>
                   </div>
-                  <span className={`shrink-0 px-3 py-1.5 rounded-lg text-sm font-medium ${isScholarshipOpen(s) ? 'bg-green-100 text-green-700' : s.isActive ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
-                    {isScholarshipOpen(s) ? 'Ouverte' : s.isActive ? 'Expirée' : 'Désactivée'}
+                  <span className={`shrink-0 px-3 py-1.5 rounded-lg text-sm font-medium ${getScholarshipStatus(s) === 'open' ? 'bg-green-100 text-green-700' : getScholarshipStatus(s) === 'expired' ? 'bg-amber-100 text-amber-800' : getScholarshipStatus(s) === 'undated' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
+                    {getScholarshipStatus(s) === 'open' ? 'Ouverte' : getScholarshipStatus(s) === 'expired' ? 'Expirée' : getScholarshipStatus(s) === 'undated' ? 'Date non renseignée' : 'Désactivée'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">

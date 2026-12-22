@@ -5,6 +5,14 @@ import api, { scraperApi } from '@/lib/api'
 
 type Tab = 'all' | 'pending'
 
+function isScholarshipOpen(s: any): boolean {
+  if (!s.isActive || !s.deadline) return false
+  const deadline = new Date(s.deadline)
+  if (Number.isNaN(deadline.getTime())) return false
+  deadline.setHours(23, 59, 59, 999)
+  return deadline.getTime() >= Date.now()
+}
+
 function safeExternalUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
   try {
@@ -32,6 +40,10 @@ export default function ScholarshipsPage() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [pendingCount, setPendingCount] = useState(0)
+
+  const openCount = scholarships.filter(isScholarshipOpen).length
+  const expiredCount = scholarships.filter(s => s.isActive && !isScholarshipOpen(s)).length
+  const inactiveCount = scholarships.filter(s => !s.isActive).length
 
   useEffect(() => { loadAll() }, [])
 
@@ -113,6 +125,25 @@ const handleRunScraping = async () => {
         </div>
       </div>
 
+      {/* Résumé des bourses : distinguer les bourses réellement accessibles */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="bg-green-50 border border-green-100 rounded-2xl p-4">
+          <p className="text-2xl font-bold text-green-700">{openCount}</p>
+          <p className="text-sm font-medium text-green-800 mt-1">Bourses ouvertes</p>
+          <p className="text-xs text-green-700 mt-1">Actives avec une date limite non dépassée</p>
+        </div>
+        <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4">
+          <p className="text-2xl font-bold text-amber-700">{expiredCount}</p>
+          <p className="text-sm font-medium text-amber-800 mt-1">Bourses expirées</p>
+          <p className="text-xs text-amber-700 mt-1">Actives, mais date limite dépassée ou absente</p>
+        </div>
+        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+          <p className="text-2xl font-bold text-slate-700">{inactiveCount}</p>
+          <p className="text-sm font-medium text-slate-800 mt-1">Bourses désactivées</p>
+          <p className="text-xs text-slate-600 mt-1">Non publiées aux étudiants</p>
+        </div>
+      </div>
+
       {/* Tabs */}
       <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit">
         <button
@@ -175,8 +206,8 @@ const handleRunScraping = async () => {
                       {s.deadline ? new Date(s.deadline).toLocaleDateString('fr-FR') : '-'}
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`px-3 py-1.5 rounded-lg text-sm font-medium ${s.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {s.isActive ? 'Active' : 'Inactive'}
+                      <span className={`px-3 py-1.5 rounded-lg text-sm font-medium ${isScholarshipOpen(s) ? 'bg-green-100 text-green-700' : s.isActive ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                        {isScholarshipOpen(s) ? 'Ouverte' : s.isActive ? 'Expirée' : 'Désactivée'}
                       </span>
                     </td>
                     <td className="px-6 py-4">
@@ -204,8 +235,8 @@ const handleRunScraping = async () => {
                     <p className="text-base font-semibold text-slate-900 leading-snug">{s.title}</p>
                     <p className="text-sm text-slate-500 mt-1">{s.provider}</p>
                   </div>
-                  <span className={`shrink-0 px-3 py-1.5 rounded-lg text-sm font-medium ${s.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                    {s.isActive ? 'Active' : 'Inactive'}
+                  <span className={`shrink-0 px-3 py-1.5 rounded-lg text-sm font-medium ${isScholarshipOpen(s) ? 'bg-green-100 text-green-700' : s.isActive ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                    {isScholarshipOpen(s) ? 'Ouverte' : s.isActive ? 'Expirée' : 'Désactivée'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">

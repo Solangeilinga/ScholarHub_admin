@@ -38,6 +38,10 @@ export default function ScholarshipsPage() {
   const [pending, setPending] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'expired' | 'inactive'>('all')
+  const [typeFilter, setTypeFilter] = useState('all')
+  const [levelFilter, setLevelFilter] = useState('all')
+  const [countryFilter, setCountryFilter] = useState('all')
   const [selected, setSelected] = useState<string[]>([])
   const [pendingCount, setPendingCount] = useState(0)
 
@@ -95,10 +99,24 @@ const handleRunScraping = async () => {
     setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
 
-  const filtered = scholarships.filter(s =>
-    s.title?.toLowerCase().includes(search.toLowerCase()) ||
-    s.provider?.toLowerCase().includes(search.toLowerCase())
-  )
+  const availableTypes = [...new Set(scholarships.map(s => s.type).filter(Boolean))].sort()
+  const availableLevels = [...new Set(scholarships.flatMap(s => Array.isArray(s.level) ? s.level : s.level ? [s.level] : []))].sort()
+  const availableCountries = [...new Set(scholarships.flatMap(s => Array.isArray(s.countries) ? s.countries : s.countries ? [s.countries] : []))].sort()
+
+  const filtered = scholarships.filter(s => {
+    const matchesSearch = `${s.title || ''} ${s.provider || ''}`.toLowerCase().includes(search.toLowerCase())
+    const open = isScholarshipOpen(s)
+    const matchesStatus = statusFilter === 'all' ||
+      (statusFilter === 'open' && open) ||
+      (statusFilter === 'expired' && s.isActive && !open) ||
+      (statusFilter === 'inactive' && !s.isActive)
+    const levels = Array.isArray(s.level) ? s.level : s.level ? [s.level] : []
+    const countries = Array.isArray(s.countries) ? s.countries : s.countries ? [s.countries] : []
+    return matchesSearch && matchesStatus &&
+      (typeFilter === 'all' || s.type === typeFilter) &&
+      (levelFilter === 'all' || levels.includes(levelFilter)) &&
+      (countryFilter === 'all' || countries.includes(countryFilter))
+  })
 
   return (
     <div className="space-y-6 md:space-y-8">
@@ -168,14 +186,42 @@ const handleRunScraping = async () => {
       {/* ── Tab Toutes ── */}
       {tab === 'all' && (
         <>
-          <div>
-            <input
-              type="text"
-              placeholder="Rechercher une bourse..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl px-4 py-3 md:px-5 text-base md:text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-col md:flex-row gap-3">
+              <input
+                type="text"
+                placeholder="Rechercher par titre ou fournisseur..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="flex-1 min-w-0 border border-slate-200 rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <button
+                type="button"
+                onClick={() => { setSearch(''); setStatusFilter('all'); setTypeFilter('all'); setLevelFilter('all'); setCountryFilter('all') }}
+                className="px-4 py-3 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50"
+              >Réinitialiser les filtres</button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as typeof statusFilter)} className="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm bg-white">
+                <option value="all">Tous les statuts</option>
+                <option value="open">Ouvertes</option>
+                <option value="expired">Expirées</option>
+                <option value="inactive">Désactivées</option>
+              </select>
+              <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm bg-white">
+                <option value="all">Tous les types</option>
+                {availableTypes.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+              <select value={levelFilter} onChange={e => setLevelFilter(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm bg-white">
+                <option value="all">Tous les niveaux</option>
+                {availableLevels.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+              <select value={countryFilter} onChange={e => setCountryFilter(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm bg-white">
+                <option value="all">Tous les pays</option>
+                {availableCountries.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </div>
+            <p className="text-sm text-slate-500">{filtered.length} bourse(s) affichée(s) sur {scholarships.length}</p>
           </div>
 
           {/* Desktop table */}

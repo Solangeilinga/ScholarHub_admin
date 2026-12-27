@@ -116,6 +116,7 @@ export default function NewScholarshipPage() {
         languages: s.languages?.length ? matchLanguages(s.languages) : prev.languages,
       }))
 
+      setPublicationMode('detailed')
       setAiNotice({ confidence: data.confidenceScore ?? 0, issues: data.issues ?? null })
     } catch (err: any) {
       setAiError(err.response?.data?.error || "Échec de l'extraction. Vérifie le lien/texte, ou remplis le formulaire manuellement.")

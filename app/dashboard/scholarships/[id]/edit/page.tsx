@@ -82,8 +82,6 @@ export default function EditScholarshipPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (form.countries.length === 0) { setError('Sélectionnez au moins un pays éligible'); return }
-    if (form.level.length === 0) { setError('Sélectionnez au moins un niveau d\'études'); return }
 
     setLoading(true)
     setError('')
@@ -186,7 +184,7 @@ export default function EditScholarshipPage() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Lien de candidature (facultatif)</label>
-            <input required value={form.link} onChange={e => setForm({...form, link: e.target.value})}
+            <input value={form.link} onChange={e => setForm({...form, link: e.target.value})}
               className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </div>
@@ -214,7 +212,7 @@ export default function EditScholarshipPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Date limite (facultative)</label>
-              <input required type="date" value={form.deadline} onChange={e => setForm({...form, deadline: e.target.value})}
+              <input type="date" value={form.deadline} onChange={e => setForm({...form, deadline: e.target.value})}
                 className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div>

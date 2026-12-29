@@ -69,6 +69,11 @@ export default function NewScholarshipPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [form, setForm] = useState(initialForm)
+  const [publicationMode, setPublicationMode] = useState<'quick' | 'detailed'>('quick')
+  const [quickTitle, setQuickTitle] = useState('')
+  const [quickProvider, setQuickProvider] = useState('')
+  const [quickLink, setQuickLink] = useState('')
+  const [quickDescription, setQuickDescription] = useState('')
 
   const [aiMode, setAiMode] = useState<'url' | 'text'>('url')
   const [aiUrl, setAiUrl] = useState('')
@@ -111,6 +116,7 @@ export default function NewScholarshipPage() {
         languages: s.languages?.length ? matchLanguages(s.languages) : prev.languages,
       }))
 
+      setPublicationMode('detailed')
       setAiNotice({ confidence: data.confidenceScore ?? 0, issues: data.issues ?? null })
     } catch (err: any) {
       setAiError(err.response?.data?.error || "Échec de l'extraction. Vérifie le lien/texte, ou remplis le formulaire manuellement.")
@@ -130,6 +136,39 @@ export default function NewScholarshipPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (publicationMode === 'quick') {
+      if (quickTitle.trim().length < 3) { setError('Le titre doit contenir au moins 3 caractères.'); return }
+      if (!quickDescription.trim()) { setError("Colle le texte complet de l'annonce."); return }
+      setLoading(true)
+      setError('')
+      try {
+        await api.post('/scholarships', {
+          title: quickTitle.trim(),
+          provider: quickProvider.trim() || 'Non précisé',
+          description: quickDescription.trim(),
+          link: quickLink.trim(),
+          type: 'COMPLETE',
+          countries: [],
+          fields: [],
+          level: [],
+          benefits: [],
+          languages: [],
+          amount: null,
+          deadline: null,
+          startDate: null,
+          providerLogo: null,
+          duration: null,
+          isFeatured: false,
+          isActive: true,
+        })
+        router.push('/dashboard/scholarships')
+      } catch (err: any) {
+        setError(err.response?.data?.error || 'Erreur lors de la création')
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
     if (form.countries.length === 0) { setError('Sélectionnez au moins un pays éligible'); return }
     if (form.level.length === 0) { setError('Sélectionnez au moins un niveau d\'études'); return }
 
@@ -139,7 +178,7 @@ export default function NewScholarshipPage() {
       await api.post('/scholarships', {
         ...form,
         amount: form.amount ? Number(form.amount) : null,
-        deadline: new Date(form.deadline).toISOString(),
+        deadline: form.deadline ? new Date(form.deadline).toISOString() : null,
         startDate: form.startDate ? new Date(form.startDate).toISOString() : null,
         providerLogo: form.providerLogo || null,
         duration: form.duration || null,
@@ -218,6 +257,58 @@ export default function NewScholarshipPage() {
           </button>
         </div>
 
+        <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2">
+          <button type="button" onClick={() => setPublicationMode('quick')}
+            className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${publicationMode === 'quick' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+            Publication rapide
+          </button>
+          <button type="button" onClick={() => setPublicationMode('detailed')}
+            className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${publicationMode === 'detailed' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+            Formulaire détaillé
+          </button>
+        </div>
+
+        {publicationMode === 'quick' ? (
+          <div className="rounded-2xl border border-indigo-100 bg-white p-6 space-y-4">
+            <div>
+              <h2 className="font-semibold text-slate-900">Publier une annonce complète</h2>
+              <p className="mt-1 text-sm text-slate-500">Colle l'annonce telle qu'elle a été publiée. Les informations non précisées restent vides : aucune date, aucun pays ni niveau ne sera supposé.</p>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Titre de la bourse *</label>
+              <input required minLength={3} maxLength={200} value={quickTitle} onChange={e => setQuickTitle(e.target.value)}
+                placeholder="Ex. Mastercard Foundation Scholars Program"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Organisme <span className="font-normal text-slate-400">(facultatif)</span></label>
+                <input maxLength={150} value={quickProvider} onChange={e => setQuickProvider(e.target.value)}
+                  placeholder="Organisme ou établissement"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Lien officiel <span className="font-normal text-slate-400">(facultatif)</span></label>
+                <input type="url" value={quickLink} onChange={e => setQuickLink(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Texte complet de l'annonce *</label>
+              <textarea required maxLength={20000} rows={14} value={quickDescription} onChange={e => setQuickDescription(e.target.value)}
+                placeholder="Colle ici l'annonce complète : présentation, critères, financement, procédure de candidature, dates, contacts..."
+                className="w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <p className="mt-1 text-xs text-slate-400">{quickDescription.length.toLocaleString('fr-FR')} / 20 000 caractères. Le texte sera conservé dans la description de la bourse.</p>
+            </div>
+            <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Les filtres par pays, niveau et domaine ne seront pas renseignés tant que ces informations ne sont pas vérifiées. Tu pourras compléter la fiche plus tard.</p>
+            <button type="submit" disabled={loading}
+              className="w-full rounded-xl bg-indigo-600 py-4 text-base font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50">
+              {loading ? 'Publication en cours...' : 'Publier la bourse'}
+            </button>
+          </div>
+        ) : (
+          <>
         {/* Infos générales */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
           <h2 className="font-semibold text-slate-900">📋 Informations générales</h2>
@@ -472,6 +563,8 @@ export default function NewScholarshipPage() {
           className="w-full bg-indigo-600 text-white rounded-xl py-4 font-semibold hover:bg-indigo-700 transition disabled:opacity-50 text-base">
           {loading ? 'Publication en cours...' : ' Publier la bourse'}
         </button>
+          </>
+        )}
       </form>
     </div>
   )

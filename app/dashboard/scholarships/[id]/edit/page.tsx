@@ -82,8 +82,6 @@ export default function EditScholarshipPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (form.countries.length === 0) { setError('Sélectionnez au moins un pays éligible'); return }
-    if (form.level.length === 0) { setError('Sélectionnez au moins un niveau d\'études'); return }
 
     setLoading(true)
     setError('')
@@ -91,7 +89,7 @@ export default function EditScholarshipPage() {
       await api.put(`/scholarships/${id}`, {
         ...form,
         amount: form.amount ? Number(form.amount) : null,
-        deadline: new Date(form.deadline).toISOString(),
+        deadline: form.deadline ? new Date(form.deadline).toISOString() : null,
         startDate: form.startDate ? new Date(form.startDate).toISOString() : null,
         providerLogo: form.providerLogo || null,
         duration: form.duration || null,
@@ -185,8 +183,8 @@ export default function EditScholarshipPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Lien de candidature *</label>
-            <input required value={form.link} onChange={e => setForm({...form, link: e.target.value})}
+            <label className="block text-sm font-medium text-slate-700 mb-1">Lien de candidature (facultatif)</label>
+            <input value={form.link} onChange={e => setForm({...form, link: e.target.value})}
               className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </div>
@@ -213,8 +211,8 @@ export default function EditScholarshipPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Deadline *</label>
-              <input required type="date" value={form.deadline} onChange={e => setForm({...form, deadline: e.target.value})}
+              <label className="block text-sm font-medium text-slate-700 mb-1">Date limite (facultative)</label>
+              <input type="date" value={form.deadline} onChange={e => setForm({...form, deadline: e.target.value})}
                 className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div>
@@ -247,7 +245,7 @@ export default function EditScholarshipPage() {
 
         {/* Niveaux */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6">
-          <h2 className="font-semibold text-slate-900 mb-1">🎓 Niveaux d'études *</h2>
+          <h2 className="font-semibold text-slate-900 mb-1">🎓 Niveaux d'études (facultatif)</h2>
           <p className="text-xs text-slate-400 mb-4">{form.level.length} niveau(x) sélectionné(s)</p>
           <div className="flex flex-wrap gap-2">
             {LEVELS.map(l => (
@@ -262,7 +260,7 @@ export default function EditScholarshipPage() {
         {/* Pays */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6">
           <div className="flex items-center justify-between mb-1">
-            <h2 className="font-semibold text-slate-900">🌍 Pays éligibles *</h2>
+            <h2 className="font-semibold text-slate-900">🌍 Pays éligibles (facultatif)</h2>
             <div className="flex gap-2">
               <button type="button" onClick={() => setForm({...form, countries: COUNTRIES.map(c => c.code)})}
                 className="text-xs text-indigo-600 hover:underline">Tout sélectionner</button>
